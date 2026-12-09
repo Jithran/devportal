@@ -151,6 +151,7 @@ public sealed class PortalServer(SettingsStore settings) : IAsyncDisposable
         builder.Services.AddSingleton<ResourceSampler>();
         builder.Services.AddSingleton<HttpProber>();
         builder.Services.AddSingleton<InstanceCatalog>();
+        builder.Services.AddSingleton(services => new SshHostCatalog(services.GetRequiredService<TimeProvider>()));
         builder.Services.AddSingleton(services => new ContainerActions(
             settings, () => services.GetRequiredService<InstanceCatalog>().Latest, services.GetRequiredService<DockerClient>().ActAsync, TimeProvider.System));
         builder.Services.AddSingleton(new PreviewCache(Path.Combine(Path.GetDirectoryName(settings.FilePath)!, "previews"), TimeProvider.System));
@@ -165,6 +166,8 @@ public sealed class PortalServer(SettingsStore settings) : IAsyncDisposable
 
         app.MapGet("/api/instances", async (InstanceCatalog catalog, bool? all, CancellationToken cancellationToken) =>
             Results.Ok(await catalog.GetAsync(all ?? false, cancellationToken)));
+
+        app.MapGet("/api/ssh-hosts", (SshHostCatalog catalog) => Results.Ok(catalog.Get()));
 
         app.MapGet("/api/config", (SettingsStore store, ContainerActions actions) =>
         {

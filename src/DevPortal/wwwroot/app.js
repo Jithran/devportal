@@ -16,6 +16,9 @@
   const SORT_KEY = 'devportal-ports-sort';
   const OTHER_KEY = 'devportal-other-open';
   let otherOpen = localStorage.getItem(OTHER_KEY) === '1';
+  const SSH_KEY = 'devportal-ssh-open';
+  let sshOpen = localStorage.getItem(SSH_KEY) === '1';
+  let sshHosts = { configFound: true, hosts: [] };
   const stored = (key, fallback) => {
     try { return { ...fallback, ...JSON.parse(localStorage.getItem(key)) }; } catch { return fallback; }
   };
@@ -417,6 +420,39 @@
       el('div', { id: 'other-processes-list', class: 'other-ports', hidden: !open }, portsTable(endpoints(instances))));
   }
 
+  function sshDot(reachable) {
+    const [cls, label] = reachable == null ? ['off', 'checking'] : reachable ? ['up', 'reachable'] : ['failing', 'unreachable'];
+    return el('span', { class: 'ssh-state' }, el('span', { class: `dot ${cls}`, 'aria-hidden': 'true' }), ' ', label);
+  }
+
+  // The port is only tested for a TCP connect, so "reachable" says nothing about keys or login.
+  function sshSection(searching, query) {
+    const all = sshHosts.hosts;
+    const hosts = query ? all.filter(h => [...h.names, h.hostName, h.user, h.identityFile, String(h.port)].filter(Boolean).join(' ').toLowerCase().includes(query)) : all;
+    if (searching && !hosts.length) return null;
+    const open = sshOpen || searching;
+    const summary = !sshHosts.configFound ? 'SSH hosts · no ~/.ssh/config found'
+      : `SSH hosts · ${all.length} · ${all.filter(h => h.reachable === false).length} unreachable`;
+    return el('section', { id: 'ssh-hosts', class: 'other-section' },
+      el('h2', {}, el('button', {
+        class: 'toggle', type: 'button', 'aria-expanded': String(open), 'aria-controls': 'ssh-hosts-list', 'data-key': 'ssh-hosts',
+        onclick: () => { sshOpen = !sshOpen; localStorage.setItem(SSH_KEY, sshOpen ? '1' : '0'); render(); },
+      }, el('span', { class: 'chev', 'aria-hidden': 'true', text: '▸' }), el('span', { class: 'pname', text: summary }))),
+      el('div', { id: 'ssh-hosts-list', class: 'other-ports', hidden: !open },
+        !sshHosts.configFound || !all.length
+          ? el('p', { class: 'muted', text: sshHosts.configFound ? 'No host aliases in ~/.ssh/config.' : 'There is no ~/.ssh/config on this PC.' })
+          : el('table', { class: 'ports' },
+            el('thead', {}, el('tr', {}, ['Alias', 'Host', 'User', 'Port', 'Key', 'Reachable', ''].map(h => el('th', { scope: 'col', text: h })))),
+            el('tbody', {}, hosts.map(h => el('tr', {},
+              el('td', {}, el('span', { class: 'portnum', text: h.names.join(', ') })),
+              el('td', { class: 'mono', text: h.hostName }),
+              el('td', { text: h.user || '—' }),
+              el('td', { text: String(h.port) }),
+              el('td', { class: 'mono', text: h.identityFile || '—' }),
+              el('td', {}, sshDot(h.reachable)),
+              el('td', {}, el('button', { class: 'btn', type: 'button', text: 'Copy', title: `Copy: ssh ${h.names[0]}`, onclick: e => copy(`ssh ${h.names[0]}`, e.currentTarget) }))))))));
+  }
+
   function render() {
     if (!snapshot) return;
     const query = search.value.trim().toLowerCase();
@@ -439,11 +475,12 @@
     }
 
     const other = otherSection(otherInstances, !!query);
-    root.replaceChildren(...(bodies.length || other
+    const ssh = sshSection(!!query, query);
+    root.replaceChildren(...(bodies.length || other || ssh
       ? [bodies.length ? el('table', { class: 'projects' },
           el('thead', {}, el('tr', {}, [['Project'], ['Kind'], ['Branch'], ['Compose'], ['Endpoints'], ['CPU', CPU_TITLE], ['Memory', MEMORY_TITLE], ['Uptime'], ['']]
             .map(([text, title]) => el('th', { scope: 'col', text, title })))),
-          bodies) : null, other].filter(Boolean)
+          bodies) : null, other, ssh].filter(Boolean)
       : [el('p', { class: 'muted', text: query ? 'No matches.' : 'Nothing is listening.' })]));
     root.setAttribute('aria-busy', 'false');
     if (focus?.key) [...root.querySelectorAll('[data-key]')].find(n => n.dataset.key === focus.key)?.focus();
@@ -896,8 +933,16 @@
     } catch { }
   }
 
+  async function loadSshHosts() {
+    try {
+      const response = await fetch('/api/ssh-hosts', { cache: 'no-store' });
+      if (response.ok) sshHosts = await response.json();
+    } catch { }
+  }
+
   async function load() {
     try {
+      await loadSshHosts();
       const response = await fetch(`/api/instances?all=${showSystem.checked}`, { cache: 'no-store' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       snapshot = await response.json();

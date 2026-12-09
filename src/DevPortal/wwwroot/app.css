@@ -304,6 +304,7 @@ circle.spark-line { fill: var(--brand); }
 .other-section h2 { margin: 0; font-size: 14px; }
 .other-section .toggle .pname { color: var(--muted); }
 .other-section .other-ports { padding: 0 6px var(--s2); }
+.ssh-state { white-space: nowrap; }
 .ports tr.flash td { background: var(--hover); }
 table.ports { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--border); border-radius: var(--r2); }
 .ports th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); background: var(--panel-2); white-space: nowrap; }
