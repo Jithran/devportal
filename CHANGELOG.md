@@ -4,6 +4,8 @@ All notable changes to DevPortal are listed here. The format follows [Keep a Cha
 and the project uses [Semantic Versioning](https://semver.org/). Release notes for each version are cut from its section.
 
 ## [Unreleased]
+- **Added:** an *SSH hosts* section at the bottom of the Projects tab, collapsed by default, listing the aliases from `~/.ssh/config` (Include honoured, wildcard patterns skipped) with host, user, port and key file name, and a *Copy* button for `ssh <alias>`. A dot shows whether the port accepts a plain TCP connect (no handshake, no login, no key is read), checked in the background and cached for 60 seconds. The search box filters these rows; the data is also served at `/api/ssh-hosts` (DP-14).
+
 - **Fixed:** page previews were plain white for apps that render with JavaScript (Blazor, React). Pages are now captured through the browser's DevTools port once they stop loading, with the same isolation as before; a blank or single-colour capture is discarded, retried once later, and then replaced by favicon and title (DP-12).
 
 - **Changed:** listeners that belong to no project now sit in their own *Other processes* section at the bottom of the Projects tab, collapsed by default behind a one-line summary (ports, and how many listen on 0.0.0.0). The open or closed state is remembered, a search opens it, and a *Needs attention* item for one of those ports opens it and scrolls to the port. *All ports* and the filters are unchanged (DP-13).
